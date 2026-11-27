@@ -18,6 +18,7 @@
   `{id, title, stage, when, lead:{line, why}, hook:{line, why}, tease:{rule, why}, replies:[{step:"lead"|"hook", her, me}], guard}`。
   使用者自己新增的劇本存在 db。升溫類的劇本一定要寫 `when`（使用時機）和 `guard`（她不舒服時怎麼收回）。
 - `prompts/navigator.md`：在 Claude App 專案裡用的導航指令。
+- `prompts/bio.md`：交友軟體個人簡介（漂泊神祕型浪子；Tinder 短版、Omi／探探長版、Pairs 溫和版）。只用使用者給的真實素材：酒吧、調酒、夜生活。
 - `bar/index.html`：酒吧口袋教練，現場搭訕用。只有深色主題、大字提詞卡，五個分頁：上場、口袋、話題、教練、紀錄。
   發布：Artifact publish `file_path: bar/index.html`, `files: {"data.js": "bar/data.js"}`, capabilities `{db:{}, user:{}, sample:{}}`，
   網址 https://claude.ai/artifact/VwH3GZoLrsoWpJoAiNo8nx。
