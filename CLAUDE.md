@@ -18,6 +18,10 @@
   `{id, title, stage, when, lead:{line, why}, hook:{line, why}, tease:{rule, why}, replies:[{step:"lead"|"hook", her, me}], guard}`。
   使用者自己新增的劇本存在 db。升溫類的劇本一定要寫 `when`（使用時機）和 `guard`（她不舒服時怎麼收回）。
 - `prompts/navigator.md`：在 Claude App 專案裡用的導航指令。
+- `mbti/index.html`：人格配對範圍表（16×16，像德州撲克翻前範圍）。單一檔案，分數在頁面裡算：
+  八維關係＝比較兩型的四個結構位元（感知 N/S、判斷 T/F、主導是感知或判斷、主導朝內或朝外）得到 16 種關係，各有固定分數（`REL`）；
+  字母分數見 `LETTER`；綜合＝八維 60%＋字母 40%。等級門檻 90/80/70/60（All-in／加注／跟注／過牌／棄牌）。
+  顏色是單一綠色五階，已用 dataviz 驗證器跑過 ordinal 檢查（淺色與深色各一組）。
 - `prompts/bio.md`：交友軟體個人簡介（漂泊神祕型浪子；Tinder 短版、Omi／探探長版、Pairs 溫和版）。只用使用者給的真實素材：酒吧、調酒、夜生活。
 - `bar/index.html`：酒吧口袋教練，現場搭訕用。只有深色主題、大字提詞卡，五個分頁：上場、口袋、話題、教練、紀錄。
   發布：Artifact publish `file_path: bar/index.html`, `files: {"data.js": "bar/data.js"}`, capabilities `{db:{}, user:{}, sample:{}}`，

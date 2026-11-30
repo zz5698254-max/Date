@@ -1,0 +1,396 @@
+<title>人格配對範圍表</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<style>
+/* Layout: 牌桌上的翻前範圍表。上方控制列＋圖例，中間 16×16 方格（依氣質分四區，區與區之間留縫），下方是選中那一格的拆解和該型的排名。 */
+:root{
+  --bg:#edf1ee; --surface:#ffffff; --surface-2:#f4f7f5; --ink:#15201a; --muted:#5a6760; --line:#d5ded8;
+  --accent:#0e4d31;
+  /* 匹配度：單一綠色、五階（已用 dataviz 驗證器跑過 ordinal 檢查） */
+  --t1:#0e4d31; --t2:#1c6c45; --t3:#2f8a5b; --t4:#4fa676; --t5:#7cc49a;
+  --t1-ink:#f2f8f4; --t2-ink:#f2f8f4; --t3-ink:#f2f8f4; --t4-ink:#0d1f15; --t5-ink:#0d1f15;
+  --font-display:"Noto Serif TC","Songti TC",serif;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-code:"Barlow Condensed","Arial Narrow",ui-sans-serif,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b100d; --surface:#141a17; --surface-2:#1a221e; --ink:#e5ece8; --muted:#94a39b; --line:#27322c;
+    --accent:#80c99e;
+    --t1:#b2e3c4; --t2:#80c99e; --t3:#5aac7e; --t4:#3f8c62; --t5:#2e6b4b;
+    --t1-ink:#0b1a12; --t2-ink:#0b1a12; --t3-ink:#0b1a12; --t4-ink:#eef6f1; --t5-ink:#eef6f1;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b100d; --surface:#141a17; --surface-2:#1a221e; --ink:#e5ece8; --muted:#94a39b; --line:#27322c;
+  --accent:#80c99e;
+  --t1:#b2e3c4; --t2:#80c99e; --t3:#5aac7e; --t4:#3f8c62; --t5:#2e6b4b;
+  --t1-ink:#0b1a12; --t2-ink:#0b1a12; --t3-ink:#0b1a12; --t4-ink:#eef6f1; --t5-ink:#eef6f1;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--font-body);font-size:15px;line-height:1.65}
+h1,h2,h3{margin:0;text-wrap:balance}
+p{margin:0}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.code{font-family:var(--font-code);font-weight:600;letter-spacing:.02em}
+.muted{color:var(--muted)}
+
+.wrap{max-width:780px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:22px 40px;display:flex;flex-direction:column;gap:16px}
+.eyebrow{font-family:var(--font-code);font-size:13px;letter-spacing:.14em;color:var(--accent);font-weight:600}
+h1{font-family:var(--font-display);font-size:30px;line-height:1.25}
+.lede{color:var(--muted);font-size:14px;max-width:62ch}
+
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{appearance:none;border:0;background:none;padding:7px 12px;border-radius:7px;font-size:14px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgb(0 0 0 / .1)}
+.pick{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+select{appearance:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 30px 7px 12px;font-family:var(--font-code);font-weight:600;font-size:16px;letter-spacing:.04em;color:var(--ink);background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lg{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35;min-width:0}
+.lg .sw{height:10px;border-radius:3px}
+.lg b{font-size:13px}
+.lg span{color:var(--muted)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.chart{padding:12px 10px 10px}
+.grid{display:grid;gap:2px;grid-template-columns:34px repeat(4,minmax(0,1fr)) 4px repeat(4,minmax(0,1fr)) 4px repeat(4,minmax(0,1fr)) 4px repeat(4,minmax(0,1fr))}
+.gl{font-family:var(--font-code);font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted);text-align:center;border-bottom:1px solid var(--line);padding-bottom:2px;white-space:nowrap;overflow:hidden}
+.ch,.rh{appearance:none;border:0;background:none;cursor:pointer;font-family:var(--font-code);font-weight:600;color:var(--muted);padding:0;border-radius:4px}
+.ch{writing-mode:vertical-rl;text-orientation:upright;font-size:11px;letter-spacing:-1px;line-height:1;padding:4px 0;justify-self:center}
+.rh{font-size:12px;text-align:left;padding-left:2px;align-self:center}
+.ch.on,.rh.on{color:var(--ink);background:var(--surface-2)}
+.cell{appearance:none;border:0;aspect-ratio:1;border-radius:3px;cursor:pointer;padding:0;display:grid;place-items:center;font-family:var(--font-code);font-weight:600;font-size:clamp(9px,2.4vw,14px);line-height:1;min-width:0;transition:transform .12s}
+.cell[data-t="1"]{background:var(--t1);color:var(--t1-ink)}
+.cell[data-t="2"]{background:var(--t2);color:var(--t2-ink)}
+.cell[data-t="3"]{background:var(--t3);color:var(--t3-ink)}
+.cell[data-t="4"]{background:var(--t4);color:var(--t4-ink)}
+.cell[data-t="5"]{background:var(--t5);color:var(--t5-ink)}
+.cell.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink);position:relative;z-index:1}
+.cell:hover{transform:scale(1.12);position:relative;z-index:2}
+.axis-note{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+
+.tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:8px;max-width:220px}
+
+/* detail */
+.pair{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pair h2{font-family:var(--font-code);font-size:34px;font-weight:700;letter-spacing:.03em;line-height:1}
+.pair h2 .x{color:var(--muted);font-weight:500;margin:0 6px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px}
+.badge[data-t="1"]{background:var(--t1);color:var(--t1-ink)} .badge[data-t="2"]{background:var(--t2);color:var(--t2-ink)}
+.badge[data-t="3"]{background:var(--t3);color:var(--t3-ink)} .badge[data-t="4"]{background:var(--t4);color:var(--t4-ink)}
+.badge[data-t="5"]{background:var(--t5);color:var(--t5-ink)}
+.scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sc{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sc .k{font-size:12px;color:var(--muted)}
+.sc .v{font-family:var(--font-code);font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.sc .bar{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.sc .bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.sc.on .k{color:var(--ink);font-weight:700}
+.rel{display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border-radius:10px;padding:12px}
+.rel h3{font-size:17px}
+.rel h3 .code{color:var(--muted);font-size:13px;margin-left:6px}
+.rel p{font-size:14px}
+.rel b{font-weight:700}
+.stacks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stk{display:flex;flex-direction:column;gap:6px;min-width:0}
+.stk h4{margin:0;font-family:var(--font-code);font-size:18px;font-weight:700}
+.fn{display:grid;grid-template-columns:34px 30px minmax(0,1fr);gap:6px;align-items:center;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.fn .pos{color:var(--muted);font-size:12px}
+.fn .f{font-family:var(--font-code);font-weight:700;font-size:16px}
+.fn .d{color:var(--muted);font-size:12px;line-height:1.35}
+.fn.shared{border-color:var(--accent);background:var(--surface-2)}
+.fn.shared .f{color:var(--accent)}
+.notes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.letters{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;font-size:14px;align-items:baseline}
+.letters .lt{font-family:var(--font-code);font-weight:700;font-size:15px}
+.letters .pt{font-family:var(--font-code);font-weight:600;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+
+/* ranking */
+.rank{display:flex;flex-direction:column}
+.rk{appearance:none;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;display:grid;grid-template-columns:22px 48px minmax(0,1fr) 34px;gap:10px;align-items:center;padding:8px 2px;text-align:left}
+.rk:last-child{border-bottom:0}
+.rk .n{font-family:var(--font-code);color:var(--muted);font-size:14px}
+.rk .t{font-family:var(--font-code);font-weight:700;font-size:17px}
+.rk .mid{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rk .mid span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .track{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.rk .fill{height:100%;border-radius:999px}
+.rk .fill[data-t="1"]{background:var(--t1)} .rk .fill[data-t="2"]{background:var(--t2)} .rk .fill[data-t="3"]{background:var(--t3)} .rk .fill[data-t="4"]{background:var(--t4)} .rk .fill[data-t="5"]{background:var(--t5)}
+.rk .v{font-family:var(--font-code);font-weight:700;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.rk.sel{background:var(--surface-2)}
+
+/* method */
+details.card > summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}
+details.card > summary::-webkit-details-marker{display:none}
+details.card > summary::after{content:"＋";color:var(--muted)}
+details.card[open] > summary::after{content:"－"}
+.method{display:flex;flex-direction:column;gap:12px;font-size:14px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:520px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.num{font-family:var(--font-code);font-weight:700;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.caveat{background:var(--surface-2);border-radius:10px;padding:12px;font-size:14px}
+
+@media (max-width:420px){
+  h1{font-size:26px}
+  .legend{gap:4px}
+  .lg{font-size:11px}
+  .lg b{font-size:12px}
+  .scores .sc .v{font-size:24px}
+  .stacks{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){ .cell{transition:none} .cell:hover{transform:none} }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span class="eyebrow">16 × 16 · PREFLOP RANGE</span>
+    <h1>人格配對範圍表</h1>
+    <p class="lede">像德州撲克的翻前範圍表：顏色越深，越值得 All-in。橫列是你，直行是對方。點任何一格，看你們為什麼合、哪裡會卡。</p>
+  </header>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="評分模型" id="model">
+      <button type="button" data-m="all" aria-pressed="true">綜合</button>
+      <button type="button" data-m="jung" aria-pressed="false">榮格八維</button>
+      <button type="button" data-m="mbti" aria-pressed="false">MBTI 字母</button>
+    </div>
+    <label class="pick" for="focus">你是 <select id="focus"></select></label>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <section class="card chart" aria-label="16 型人格配對方格">
+    <div class="grid" id="grid"></div>
+    <div class="axis-note"><span>橫列＝你　直行＝對方</span><span id="model-note"></span></div>
+  </section>
+
+  <section class="card" id="detail" aria-live="polite"></section>
+
+  <section class="card">
+    <h2 style="font-size:17px" id="rank-title"></h2>
+    <div class="rank" id="rank"></div>
+  </section>
+
+  <details class="card">
+    <summary>分數怎麼算的</summary>
+    <div class="method" id="method"></div>
+  </details>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // 依氣質分四區：NT 理性者、NF 理想者、SJ 守護者、SP 技藝者
+  const GROUPS = [
+    { name: "NT 理性", types: ["INTJ", "INTP", "ENTJ", "ENTP"] },
+    { name: "NF 理想", types: ["INFJ", "INFP", "ENFJ", "ENFP"] },
+    { name: "SJ 守護", types: ["ISTJ", "ISFJ", "ESTJ", "ESFJ"] },
+    { name: "SP 技藝", types: ["ISTP", "ISFP", "ESTP", "ESFP"] },
+  ];
+  const TYPES = GROUPS.flatMap((g) => g.types);
+  // 榮格八維功能堆疊：主導、輔助、第三、劣勢
+  const STACK = {
+    INTJ: ["Ni", "Te", "Fi", "Se"], INTP: ["Ti", "Ne", "Si", "Fe"], ENTJ: ["Te", "Ni", "Se", "Fi"], ENTP: ["Ne", "Ti", "Fe", "Si"],
+    INFJ: ["Ni", "Fe", "Ti", "Se"], INFP: ["Fi", "Ne", "Si", "Te"], ENFJ: ["Fe", "Ni", "Se", "Ti"], ENFP: ["Ne", "Fi", "Te", "Si"],
+    ISTJ: ["Si", "Te", "Fi", "Ne"], ISFJ: ["Si", "Fe", "Ti", "Ne"], ESTJ: ["Te", "Si", "Ne", "Fi"], ESFJ: ["Fe", "Si", "Ne", "Ti"],
+    ISTP: ["Ti", "Se", "Ni", "Fe"], ISFP: ["Fi", "Se", "Ni", "Te"], ESTP: ["Se", "Ti", "Fe", "Ni"], ESFP: ["Se", "Fi", "Te", "Ni"],
+  };
+  const FN = {
+    Ni: "內傾直覺：看見趨勢和背後的意義", Ne: "外傾直覺：發散點子、看見可能性",
+    Si: "內傾感覺：重視經驗、熟悉與穩定", Se: "外傾感覺：活在當下、享受感官體驗",
+    Ti: "內傾思考：追求內在邏輯和原理", Te: "外傾思考：重效率、執行和外在標準",
+    Fi: "內傾情感：忠於自己的價值和感受", Fe: "外傾情感：顧及群體和諧與他人感受",
+  };
+  const POS = ["主導", "輔助", "第三", "劣勢"];
+
+  // 八維關係：比較兩型的四個結構位元
+  // 感知功能 N/S、判斷功能 T/F、主導是感知或判斷、主導朝內或朝外。四個位元相同或相反，組成 16 種關係，每一型對每種關係剛好一個對象。
+  const REL = {
+    "0000": { name: "同型", score: 72, pros: "完全同頻，不用解釋就懂，步調一致。", cons: "盲點一樣，卡住的時候沒有人補位。", tip: "刻意一起學彼此都不擅長的事。" },
+    "0001": { name: "鏡像互補", score: 95, pros: "用同一組感知和判斷功能，只是一個朝內、一個朝外。對方常常把你心裡的想法說出口。", cons: "能量節奏不同：一個要獨處充電，一個要出去放電。", tip: "約好獨處和社交的比例，不要誰遷就誰。" },
+    "0010": { name: "同類不同調", score: 76, pros: "價值觀和興趣很像，深聊非常投緣。", cons: "一個重計畫、一個隨性，而且兩個都不太主動。", tip: "說好誰負責推進約會和決定。" },
+    "0011": { name: "默契換位", score: 82, pros: "用同一組功能，只是順序對調。思考方式幾乎一樣，默契很高。", cons: "都想扮演同一個角色，容易搶主導。", tip: "分工講清楚，各管一塊。" },
+    "0100": { name: "同溫層", score: 75, pros: "主導功能相同，看世界的方式一樣，聊未來、聊點子很投機。", cons: "一個重邏輯、一個重感受，做決定時容易卡住。", tip: "做決定前，先說出各自最在乎的是什麼。" },
+    "0101": { name: "同頻互補", score: 90, pros: "接收資訊的頻道一樣，判斷方式互補：一個講邏輯、一個顧感受，內外向也互補。", cons: "吵架時一個講道理、一個講感受，會雞同鴨講。", tip: "先接住情緒，再講道理。" },
+    "0110": { name: "交錯共鳴", score: 74, pros: "對方的主導，是你正在發展的功能，彼此有吸引力。", cons: "情感表達有落差：一個需要回應，一個不太會給。", tip: "需要什麼直接說，不要等對方猜。" },
+    "0111": { name: "共享遠見", score: 76, pros: "共用同一個感知功能，目標感一致，很能一起做事。", cons: "都想帶方向，一個顧人、一個顧效率。", tip: "把「人」和「事」分開討論。" },
+    "1000": { name: "價值相近", score: 62, pros: "判斷方式相同，在乎的東西很像。", cons: "一個想未來、一個看經驗和細節，聊天容易沒交集。", tip: "用具體的例子說明你的想法。" },
+    "1001": { name: "跨界吸引", score: 78, pros: "對方的主導剛好是你的劣勢功能，容易被對方吸引，也能帶你走出舒適圈。", cons: "一個想很遠、一個看現在，長期規劃容易吵。", tip: "先一起規劃短期、具體的事。" },
+    "1010": { name: "溫差組合", score: 58, pros: "都有一塊相同的判斷取向，溫和相處不難。", cons: "表達方式和關注點都不同，熟得慢。", tip: "多一起體驗，少空談。" },
+    "1011": { name: "價值共鳴", score: 65, pros: "共用同一個判斷功能，在乎的事很接近。", cons: "一個抽象、一個具體，一方覺得聊不深，另一方覺得太飄。", tip: "抽象的話題，記得落到生活裡的例子。" },
+    "1100": { name: "平行線", score: 45, pros: "生活結構相似，都很穩、靠得住。", cons: "看世界的方式和做決定的依據都不同，很難自然聊開。", tip: "從一起完成生活小事開始，不要硬聊價值觀。" },
+    "1101": { name: "對偶補位", score: 70, pros: "功能堆疊完全倒過來：對方的強項剛好是你的弱項，互補最完整，在一起會成長。", cons: "一開始很難理解彼此，需要時間磨合。", tip: "欣賞差異，不要想改變對方。" },
+    "1110": { name: "反向鏡子", score: 55, pros: "用的是同一組功能，偶爾會有神奇的默契。", cons: "優先順序完全相反：你最強的是對方最弱的，容易互看不順眼。", tip: "給彼此空間，別用自己的強項要求對方。" },
+    "1111": { name: "高難度", score: 35, pros: "能看到完全不同的世界。", cons: "溝通方式、價值和生活節奏都不同，最需要耐心。", tip: "把期待和規則說清楚，不要靠默契。" },
+  };
+  const bits = (t) => { const s = STACK[t], d = s[0][0], perc = "NS".includes(d) ? d : s[1][0], judg = "TF".includes(d) ? d : s[1][0]; return [perc, judg, "NS".includes(d) ? "P" : "J", s[0][1]]; };
+  const relKey = (a, b) => { const x = bits(a), y = bits(b); return x.map((v, i) => (v === y[i] ? "0" : "1")).join(""); };
+
+  // MBTI 字母：N/S 相同最重要（溝通頻道），E/I、T/F 相反加分（互補），J/P 相同加分（生活節奏）
+  const LETTER = [
+    { i: 1, label: "N/S", same: [40, "感知相同：看世界的方式一樣"], diff: [8, "感知不同：一個看可能性、一個看現實"] },
+    { i: 0, label: "E/I", same: [14, "能量同向"], diff: [22, "能量互補：一個帶動、一個沉澱"] },
+    { i: 2, label: "T/F", same: [14, "決策方式相同"], diff: [18, "決策互補：邏輯加感受"] },
+    { i: 3, label: "J/P", same: [20, "生活節奏一致"], diff: [12, "節奏不同：計畫派和隨性派"] },
+  ];
+  const letterParts = (a, b) => LETTER.map((l) => { const same = a[l.i] === b[l.i], r = same ? l.same : l.diff; return { label: l.label, same, pts: r[0], why: r[1] }; });
+  const mbtiScore = (a, b) => letterParts(a, b).reduce((s, p) => s + p.pts, 0);
+  const jungScore = (a, b) => REL[relKey(a, b)].score;
+  const allScore = (a, b) => Math.round(0.6 * jungScore(a, b) + 0.4 * mbtiScore(a, b));
+  const SCORE = { all: allScore, jung: jungScore, mbti: mbtiScore };
+
+  const TIERS = [
+    { t: 1, min: 90, act: "All-in", name: "天作之合", note: "閉著眼都該上" },
+    { t: 2, min: 80, act: "加注", name: "很合", note: "值得主動推進" },
+    { t: 3, min: 70, act: "跟注", name: "合得來", note: "可以聊聊看" },
+    { t: 4, min: 60, act: "過牌", name: "要磨合", note: "看對方怎麼打" },
+    { t: 5, min: 0, act: "棄牌", name: "高難度", note: "不是不行，是很花力氣" },
+  ];
+  const tierOf = (v) => TIERS.find((x) => v >= x.min);
+
+  /* state */
+  const state = { model: "all", focus: "INFJ", other: null };
+  try { const s = JSON.parse(localStorage.getItem("mbti-range") || "{}"); if (SCORE[s.model]) state.model = s.model; if (STACK[s.focus]) state.focus = s.focus; } catch (e) { /* ignore */ }
+  const save = () => { try { localStorage.setItem("mbti-range", JSON.stringify({ model: state.model, focus: state.focus })); } catch (e) { /* ignore */ } };
+  const best = (a) => TYPES.filter((b) => b !== a).sort((x, y) => SCORE[state.model](a, y) - SCORE[state.model](a, x))[0];
+  if (!state.other) state.other = best(state.focus);
+
+  /* legend */
+  $("#legend").innerHTML = TIERS.map((x, i) => '<div class="lg"><div class="sw" style="background:var(--t' + x.t + ')"></div><b>' + x.act + "</b><span>" + x.name + '</span><span class="code">' + (i === 0 ? "90+" : i === 4 ? "< 60" : x.min + "–" + (TIERS[i - 1].min - 1)) + "</span></div>").join("");
+  $("#focus").innerHTML = TYPES.map((t) => '<option value="' + t + '">' + t + "</option>").join("");
+
+  /* grid */
+  const col = (i) => 2 + i + Math.floor(i / 4), row = (i) => 3 + i + Math.floor(i / 4);
+  function buildGrid() {
+    const g = $("#grid"); let h = "";
+    GROUPS.forEach((gr, gi) => { h += '<div class="gl" style="grid-row:1;grid-column:' + (2 + gi * 5) + ' / span 4">' + gr.name + "</div>"; });
+    TYPES.forEach((t, i) => { h += '<button type="button" class="ch" data-col="' + t + '" style="grid-row:2;grid-column:' + col(i) + '" aria-label="對方 ' + t + '">' + t + "</button>"; });
+    TYPES.forEach((a, r) => {
+      h += '<button type="button" class="rh" data-row="' + a + '" style="grid-row:' + row(r) + ';grid-column:1" aria-label="選 ' + a + ' 當你的類型">' + a + "</button>";
+      TYPES.forEach((b, c) => { h += '<button type="button" class="cell" data-a="' + a + '" data-b="' + b + '" style="grid-row:' + row(r) + ";grid-column:" + col(c) + '"></button>'; });
+    });
+    g.innerHTML = h;
+  }
+  function paintGrid() {
+    const f = SCORE[state.model];
+    document.querySelectorAll(".cell").forEach((el) => {
+      const a = el.dataset.a, b = el.dataset.b, v = f(a, b), tr = tierOf(v);
+      el.dataset.t = tr.t; el.textContent = v;
+      el.setAttribute("aria-label", a + " 對 " + b + "，" + v + " 分，" + tr.act + " " + tr.name);
+      el.classList.toggle("sel", a === state.focus && b === state.other);
+    });
+    document.querySelectorAll(".rh").forEach((el) => el.classList.toggle("on", el.dataset.row === state.focus));
+    document.querySelectorAll(".ch").forEach((el) => el.classList.toggle("on", el.dataset.col === state.other));
+    $("#model-note").textContent = { all: "綜合＝八維 60%＋字母 40%", jung: "榮格八維關係分數", mbti: "MBTI 四個字母的分數" }[state.model];
+  }
+
+  /* detail */
+  function renderDetail() {
+    const a = state.focus, b = state.other, k = relKey(a, b), r = REL[k];
+    const vAll = allScore(a, b), vJ = jungScore(a, b), vM = mbtiScore(a, b), tr = tierOf(SCORE[state.model](a, b));
+    const A = STACK[a], B = STACK[b];
+    const notes = [];
+    if (a === b) notes.push("同一型：連盲點都一樣。");
+    else {
+      if (A[0] === B[0]) notes.push("主導功能都是 " + A[0] + "（" + FN[A[0]].split("：")[0] + "）：看世界的角度很像。");
+      if (B[0] === A[3]) notes.push(b + " 的主導 " + B[0] + " 正是 " + a + " 的劣勢功能：容易被對方吸引，也容易被惹毛。");
+      if (A[0] === B[3]) notes.push(a + " 的主導 " + A[0] + " 正是 " + b + " 的劣勢功能：你身上有對方最缺的東西。");
+      const top = A.slice(0, 2).filter((x) => B.slice(0, 2).includes(x));
+      const letters = (s) => s.slice(0, 2).map((x) => x[0]).sort().join("");
+      if (top.length) notes.push("前兩位共用 " + top.join("、") + "：溝通不太需要翻譯。");
+      else if (letters(A) === letters(B)) notes.push("前兩位都是 " + A.slice(0, 2).map((x) => x[0]).join(" 和 ") + "，只是方向相反：你收在心裡的部分，正是對方表現在外的部分。");
+      else if (!notes.length) notes.push("前兩位功能沒有交集：需要多花力氣理解彼此。");
+    }
+    const stack = (t, s, other) => '<div class="stk"><h4>' + t + "</h4>" + s.map((x, i) => '<div class="fn' + (i < 2 && other.slice(0, 2).includes(x) ? " shared" : "") + '"><span class="pos">' + POS[i] + '</span><span class="f">' + x + '</span><span class="d">' + esc(FN[x].split("：")[1]) + "</span></div>").join("") + "</div>";
+    const parts = letterParts(a, b);
+    $("#detail").innerHTML =
+      '<div class="pair"><h2>' + a + '<span class="x">×</span>' + b + '</h2><span class="badge" data-t="' + tr.t + '">' + tr.act + "・" + tr.name + "</span></div>" +
+      '<div class="scores">' +
+        [["all", "綜合", vAll], ["jung", "榮格八維", vJ], ["mbti", "MBTI 字母", vM]].map((x) => '<div class="sc' + (x[0] === state.model ? " on" : "") + '"><span class="k">' + x[1] + '</span><span class="v">' + x[2] + '</span><div class="bar"><i style="width:' + x[2] + '%"></i></div></div>').join("") +
+      "</div>" +
+      '<div class="rel"><h3>' + r.name + '<span class="code">八維關係 ' + k + "</span></h3>" +
+        "<p><b>為什麼合　</b>" + esc(r.pros) + "</p><p><b>會卡在哪　</b>" + esc(r.cons) + "</p><p><b>相處建議　</b>" + esc(r.tip) + "</p></div>" +
+      '<span class="sub">功能堆疊（框起來的是兩人前兩位共用的功能）</span>' +
+      '<div class="stacks">' + stack(a, A, B) + stack(b, B, A) + "</div>" +
+      (notes.length ? '<ul class="notes">' + notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" : "") +
+      '<span class="sub">MBTI 字母拆解</span>' +
+      '<div class="letters">' + parts.map((p) => '<span class="lt">' + p.label + "</span><span>" + esc(p.why) + '</span><span class="pt">+' + p.pts + "</span>").join("") + "</div>";
+  }
+
+  /* ranking */
+  function renderRank() {
+    const a = state.focus, f = SCORE[state.model];
+    const list = TYPES.map((b) => ({ b, v: f(a, b), r: REL[relKey(a, b)] })).sort((x, y) => y.v - x.v || x.b.localeCompare(y.b));
+    $("#rank-title").textContent = a + " 的配對範圍（" + { all: "綜合", jung: "榮格八維", mbti: "MBTI 字母" }[state.model] + "）";
+    $("#rank").innerHTML = list.map((x, i) => { const tr = tierOf(x.v);
+      return '<button type="button" class="rk' + (x.b === state.other ? " sel" : "") + '" data-b="' + x.b + '"><span class="n">' + (i + 1) + '</span><span class="t">' + x.b + '</span><span class="mid"><span>' + tr.act + "・" + esc(x.r.name) + '</span><span class="track"><span class="fill" data-t="' + tr.t + '" style="display:block;width:' + x.v + '%"></span></span></span><span class="v">' + x.v + "</span></button>"; }).join("");
+  }
+
+  /* method */
+  function renderMethod() {
+    const ex = "INFJ";
+    const keys = Object.keys(REL).sort((x, y) => REL[y].score - REL[x].score);
+    const lettersOf = (k) => { const d = { EI: k[3] === "1", NS: k[0] === "1", TF: k[1] === "1", JP: (k[2] === "1") !== (k[3] === "1") };
+      const diff = ["EI", "NS", "TF", "JP"].filter((x) => d[x]).map((x) => x[0] + "/" + x[1]); return diff.length ? diff.join("、") + " 相反" : "四個字母都一樣"; };
+    $("#method").innerHTML =
+      "<p><b>綜合分數＝榮格八維 60%＋MBTI 字母 40%。</b>八維看的是兩個人的認知功能怎麼互動，權重比較高；字母看的是日常相處的節奏。</p>" +
+      "<p><b>榮格八維：</b>每一型可以拆成四個結構特徵：用直覺（N）還是感覺（S）接收資訊、用思考（T）還是情感（F）做判斷、主導功能是感知還是判斷、主導朝內還是朝外。兩個人在這四點上相同或相反，剛好組成 16 種關係，每一型對每種關係都只有一個對象。分數的邏輯：接收資訊的頻道相同最重要（聊得起來）；其次是內外向互補，再來是判斷方式互補。</p>" +
+      '<div class="tbl"><table><thead><tr><th>關係</th><th>跟 ' + ex + " 的例子</th><th>字母差異</th><th>重點</th><th style=\"text-align:right\">分數</th></tr></thead><tbody>" +
+        keys.map((k) => { const b = TYPES.find((t) => relKey(ex, t) === k);
+          return "<tr><td><b>" + REL[k].name + '</b></td><td class="code">' + ex + "–" + b + "</td><td>" + lettersOf(k) + "</td><td>" + esc(REL[k].pros.split("。")[0]) + '</td><td class="num">' + REL[k].score + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" +
+      "<p><b>MBTI 字母：</b>" + LETTER.map((l) => l.label + " 相同 +" + l.same[0] + "、相反 +" + l.diff[0]).join("；") + "。滿分 100。N/S 佔最重，因為「看世界的方式」不同的兩個人，最常聊不到一塊。</p>" +
+      '<p class="caveat">這張表是根據榮格八維和 MBTI 理論推出來的，不是科學定論。研究上，MBTI 類型預測感情能不能走下去的能力很弱；真正有影響的是溝通方式、情緒穩定度和價值觀。把它當成認識彼此的起點，或是聊天時的話題就好。</p>';
+  }
+
+  /* events */
+  function select(a, b) { state.focus = a; state.other = b; save(); $("#focus").value = a; paintGrid(); renderDetail(); renderRank(); }
+  $("#grid").addEventListener("click", (e) => {
+    const c = e.target.closest(".cell"), rh = e.target.closest(".rh"), ch = e.target.closest(".ch");
+    if (c) { select(c.dataset.a, c.dataset.b); if (matchMedia("(hover: none)").matches) $("#detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    else if (rh) select(rh.dataset.row, best(rh.dataset.row));
+    else if (ch) select(state.focus, ch.dataset.col);
+  });
+  $("#rank").addEventListener("click", (e) => { const b = e.target.closest(".rk"); if (b) { select(state.focus, b.dataset.b); $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); } });
+  $("#focus").addEventListener("change", (e) => select(e.target.value, best(e.target.value)));
+  $("#model").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    state.model = b.dataset.m; save();
+    document.querySelectorAll("#model button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    paintGrid(); renderDetail(); renderRank();
+  });
+  // 滑鼠懸停的小提示（手機用點的）
+  const tip = $("#tip");
+  if (matchMedia("(hover: hover)").matches) {
+    $("#grid").addEventListener("mousemove", (e) => {
+      const c = e.target.closest(".cell"); if (!c) { tip.hidden = true; return; }
+      const a = c.dataset.a, b = c.dataset.b, v = SCORE[state.model](a, b), tr = tierOf(v);
+      tip.textContent = a + " × " + b + "　" + v + " 分・" + tr.act + "・" + REL[relKey(a, b)].name;
+      tip.hidden = false;
+      const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    });
+    $("#grid").addEventListener("mouseleave", () => { tip.hidden = true; });
+  }
+
+  buildGrid();
+  document.querySelectorAll("#model button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.m === state.model)));
+  $("#focus").value = state.focus;
+  paintGrid(); renderDetail(); renderRank(); renderMethod();
+})();
+</script>
