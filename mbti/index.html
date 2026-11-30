@@ -6,29 +6,29 @@
 <style>
 /* Layout: 牌桌上的翻前範圍表。上方控制列＋圖例，中間 16×16 方格（依氣質分四區，區與區之間留縫），下方是選中那一格的拆解和該型的排名。 */
 :root{
-  --bg:#edf1ee; --surface:#ffffff; --surface-2:#f4f7f5; --ink:#15201a; --muted:#5a6760; --line:#d5ded8;
-  --accent:#0e4d31;
-  /* 匹配度：單一綠色、五階（已用 dataviz 驗證器跑過 ordinal 檢查） */
-  --t1:#0e4d31; --t2:#1c6c45; --t3:#2f8a5b; --t4:#4fa676; --t5:#7cc49a;
-  --t1-ink:#f2f8f4; --t2-ink:#f2f8f4; --t3-ink:#f2f8f4; --t4-ink:#0d1f15; --t5-ink:#0d1f15;
+  --bg:#eef1f5; --surface:#ffffff; --surface-2:#f4f6f9; --ink:#161a20; --muted:#5b6470; --line:#d8dde4;
+  --accent:#1757ac;
+  /* 匹配度：發散色階。好＝藍、差＝紅、中間＝灰；藍紅兩臂各自用 dataviz 驗證器跑過 ordinal 檢查（淺色、深色都通過） */
+  --t1:#1757ac; --t2:#84b9f3; --t3:#c4c8cc; --t4:#f2998d; --t5:#b8322a;
+  --t1-ink:#ffffff; --t2-ink:#161a20; --t3-ink:#161a20; --t4-ink:#161a20; --t5-ink:#ffffff;
   --font-display:"Noto Serif TC","Songti TC",serif;
   --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-code:"Barlow Condensed","Arial Narrow",ui-sans-serif,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0b100d; --surface:#141a17; --surface-2:#1a221e; --ink:#e5ece8; --muted:#94a39b; --line:#27322c;
-    --accent:#80c99e;
-    --t1:#b2e3c4; --t2:#80c99e; --t3:#5aac7e; --t4:#3f8c62; --t5:#2e6b4b;
-    --t1-ink:#0b1a12; --t2-ink:#0b1a12; --t3-ink:#0b1a12; --t4-ink:#eef6f1; --t5-ink:#eef6f1;
+    --bg:#0d0f13; --surface:#161a20; --surface-2:#1d222a; --ink:#e7eaf0; --muted:#98a1ad; --line:#2a303a;
+    --accent:#74b3f5;
+    --t1:#74b3f5; --t2:#2a6fc4; --t3:#4a5059; --t4:#b23a32; --t5:#f08a7e;
+    --t1-ink:#0d1520; --t2-ink:#ffffff; --t3-ink:#eef1f5; --t4-ink:#ffffff; --t5-ink:#1a0d0b;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0b100d; --surface:#141a17; --surface-2:#1a221e; --ink:#e5ece8; --muted:#94a39b; --line:#27322c;
-  --accent:#80c99e;
-  --t1:#b2e3c4; --t2:#80c99e; --t3:#5aac7e; --t4:#3f8c62; --t5:#2e6b4b;
-  --t1-ink:#0b1a12; --t2-ink:#0b1a12; --t3-ink:#0b1a12; --t4-ink:#eef6f1; --t5-ink:#eef6f1;
+  --bg:#0d0f13; --surface:#161a20; --surface-2:#1d222a; --ink:#e7eaf0; --muted:#98a1ad; --line:#2a303a;
+  --accent:#74b3f5;
+  --t1:#74b3f5; --t2:#2a6fc4; --t3:#4a5059; --t4:#b23a32; --t5:#f08a7e;
+  --t1-ink:#0d1520; --t2-ink:#ffffff; --t3-ink:#eef1f5; --t4-ink:#ffffff; --t5-ink:#1a0d0b;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
