@@ -17,7 +17,10 @@ concurrency:
 jobs:
   core:
     name: 驗證去背與合成
-    runs-on: macos-latest
+    # 和編譯用不同機種，才不會搶同一批機器排不到
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 20
     defaults:
       run:
