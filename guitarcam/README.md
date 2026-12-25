@@ -8,12 +8,12 @@
 2. 電腦裝 [Sideloadly](https://sideloadly.io)。它需要 Apple 官網版的 iTunes 和 iCloud（不是 Microsoft Store 版）。
 3. iPhone 用線接上電腦，按「信任」。把 `GuitarCam.ipa` 拖進 Sideloadly，填 Apple ID，按 Start。
 4. iPhone 上：設定 → 一般 → VPN 與裝置管理 → 信任自己的 Apple ID。
-5. iPhone 上：設定 → 隱私權與安全性 → 開發者模式 → 打開，重開機。
+5. iPhone 上：設定 → 隱私權與安全性 → 開發者模式 → 打開，重開機。（裝過 App 之後才會出現這個選項）
 
 免費 Apple ID 簽的 App **7 天會過期**，過期後重做第 3 步就好，錄影都還在（不要先刪 App）。
 Sideloadly 是第三方工具，會用到 Apple ID 登入；介意的話用另外申請的 Apple ID。
 有 Mac 的話，直接用 Xcode 打開 `GuitarCam.xcodeproj`，選自己的 Team 按執行。
-要不過期、不用接電腦，得加入 Apple Developer Program（年費 99 美元）走 TestFlight。
+想撐久一點又不用接電腦，得加入 Apple Developer Program（年費 99 美元）走 TestFlight，每版可用 90 天。
 
 ## 怎麼拍最自然
 
