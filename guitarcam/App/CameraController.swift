@@ -96,6 +96,7 @@ final class CameraController: NSObject, ObservableObject {
         if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
         applyConnection()
         session.commitConfiguration()
+        fixFrameRate()
 
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(interrupted), name: AVCaptureSession.wasInterruptedNotification, object: session)
@@ -116,16 +117,22 @@ final class CameraController: NSObject, ObservableObject {
         videoInput = input
         device = camera
         mirrored = position == .front
-        if (try? camera.lockForConfiguration()) != nil {
-            camera.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
-            camera.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
-            camera.unlockForConfiguration()
-        }
         DispatchQueue.main.async {
             self.isFront = position == .front
             self.composite = nil
             self.trackRotation(of: camera)
         }
+    }
+
+    /// 固定 30 格。要在 commitConfiguration 之後設，不然會被重設；暗處也不會自己降到 24 格。
+    private func fixFrameRate() {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        let rate = CMTime(value: 1, timescale: 30)
+        if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
+            device.activeVideoMinFrameDuration = rate
+            device.activeVideoMaxFrameDuration = rate
+        }
+        device.unlockForConfiguration()
     }
 
     func flip() {
@@ -136,6 +143,7 @@ final class CameraController: NSObject, ObservableObject {
             self.useCamera(self.mirrored ? .back : .front)
             self.applyConnection()
             self.session.commitConfiguration()
+            self.fixFrameRate()
             self.configureAudio(orientation)
         }
     }

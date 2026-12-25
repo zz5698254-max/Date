@@ -1,6 +1,11 @@
 import AVFoundation
 import CoreImage
 
+enum StageCodec {
+    /// iPhone 一律用 HEVC。雲端測試機沒有 HEVC 編碼器，測試工具會改成 H.264。
+    static var video = AVVideoCodecType.hevc
+}
+
 /// 去背結果分段存檔。中途離開 App 也只會損失最後一小段，回來接著做。
 struct MatteIndex: Codable {
     struct Chunk: Codable {
@@ -126,7 +131,7 @@ enum MatteAnalyzer {
             try? FileManager.default.removeItem(at: url)
             writer = try AVAssetWriter(outputURL: url, fileType: .mov)
             input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoCodecKey: StageCodec.video,
                 AVVideoWidthKey: Int(size.width),
                 AVVideoHeightKey: Int(size.height),
                 AVVideoCompressionPropertiesKey: [
@@ -255,7 +260,7 @@ enum StageExporter {
         reader.add(videoOut)
 
         let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoCodecKey: StageCodec.video,
             AVVideoWidthKey: Int(assembly.size.width),
             AVVideoHeightKey: Int(assembly.size.height),
             AVVideoColorPropertiesKey: [

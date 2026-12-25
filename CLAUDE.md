@@ -34,6 +34,10 @@
   話題只放內建的常青和季節題，不做時事。DRILLS 格式跟訓練台一樣，階段是 B0–B4。
   `ROUTINES` 是「升溫」狀況用的當面版劇本（唯讀，格式同訓練台）。兩個 Artifact 的 db 是分開的，
   在訓練台新增的劇本不會出現在這裡，要放進口袋教練就得改這個檔案。
+- `guitarcam/`：弦影，彈唱錄影 iPhone App（跟交友工具無關）。原生 SwiftUI，iOS 17 以上，說明在 `guitarcam/README.md`。
+  這裡沒有 Mac：推上 GitHub 後由 `.github/workflows/guitarcam.yml` 在雲端 Mac 編譯、跑測試、打包未簽名的 IPA（產物 `GuitarCam-ipa`），使用者用 Windows＋Sideloadly 安裝。
+  產物下載的網域在 Claude 的環境裡被擋，所以截圖和去背縮圖用 base64 印在 log 裡（`IMG-BEGIN` 到 `IMG-END`）。
+  設計原則：錄影時不做去背（保證不掉格、不過熱）；去背只做一次存成 `matte-*.mov`，換背景只重新合成。存檔畫面不鏡像。
 
 ## 資料
 - 訓練台：答題紀錄、筆記、金句、AI 出的題目存在 db 的 `data/users/<uid>`（docs：`progress`、`n_*`、`l_*`、`g_*`、`r_*` 我的劇本），瀏覽器 localStorage 是備份。

@@ -5,6 +5,7 @@ enum Kernels {
     static let combine = color("gc_combine")
     static let motion = color("gc_motion")
     static let temporal = color("gc_temporal")
+    static let core = color("gc_core")
     static let premultiply = color("gc_premultiply")
     static let premultiplyInverse = color("gc_premultiply_inverse")
     static let unpremultiply = color("gc_unpremultiply")
@@ -52,9 +53,14 @@ enum Kernels {
         return float4(a, a, a, 1.0);
     }
 
-    [[stitchable]] float4 gc_premultiply(coreimage::sample_t frame, coreimage::sample_t matte) {
-        float c = smoothstep(0.82, 0.98, matte.r);
-        return float4(frame.rgb * c, c);
+    // 確定在主體內側的範圍：遮罩稍微模糊後還接近全白的地方
+    [[stitchable]] float4 gc_core(coreimage::sample_t softened) {
+        float c = smoothstep(0.86, 0.995, softened.r);
+        return float4(c, c, c, 1.0);
+    }
+
+    [[stitchable]] float4 gc_premultiply(coreimage::sample_t frame, coreimage::sample_t core) {
+        return float4(frame.rgb * core.r, core.r);
     }
 
     [[stitchable]] float4 gc_premultiply_inverse(coreimage::sample_t frame, coreimage::sample_t matte) {
@@ -67,13 +73,14 @@ enum Kernels {
     }
 
     // 合成。inner：主體內側顏色往外延伸，用來蓋掉邊緣殘留的原本房間顏色。
-    [[stitchable]] float4 gc_stage(coreimage::sample_t frame, coreimage::sample_t matte, coreimage::sample_t inner,
+    [[stitchable]] float4 gc_stage(coreimage::sample_t frame, coreimage::sample_t matte, coreimage::sample_t core, coreimage::sample_t inner,
                                    coreimage::sample_t soft, coreimage::sample_t shadow,
                                    coreimage::sample_t plate, coreimage::sample_t glow,
                                    float3 light, float blend, float seed, coreimage::destination dest) {
-        float a = smoothstep(0.12, 0.92, matte.r);
-        float3 clean = inner.a > 0.01 ? inner.rgb / inner.a : frame.rgb;
-        float3 subject = mix(clean, frame.rgb, smoothstep(0.35, 0.95, a));
+        // 往內收一點點，並且只有確定在主體內側的像素才用原色；邊緣改用內側延伸出來的顏色
+        float a = smoothstep(0.30, 0.96, matte.r);
+        float3 clean = inner.a > 0.02 ? inner.rgb / inner.a : frame.rgb;
+        float3 subject = mix(clean, frame.rgb, max(core.r, 1.0 - smoothstep(0.02, 0.10, inner.a)));
         subject *= light;
 
         float band = a * saturate(1.0 - soft.r) * 1.8 * blend;

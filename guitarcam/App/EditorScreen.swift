@@ -36,6 +36,7 @@ final class EditorModel: ObservableObject {
     private var analysisCancel: Flag?
     private var exportCancel: Flag?
     private var exportInterrupted = false
+    private var active = false
     private var refresh: Task<Void, Never>?
     private var meterStart: (time: Date, progress: Double)?
 
@@ -51,14 +52,20 @@ final class EditorModel: ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         if assembly == nil, analysisCancel == nil { analyze() }
-        if exportInterrupted {
-            exportInterrupted = false
-            export()
-        }
+        active = true
+        restartExportIfNeeded()
+    }
+
+    /// 匯出被切出 App 打斷時，等舊的收尾完、人也回來了，再重新匯出。
+    private func restartExportIfNeeded() {
+        guard exportInterrupted, active, exporting == nil else { return }
+        exportInterrupted = false
+        export()
     }
 
     /// 切出 App 時 iOS 不給用 GPU，先停下來，回來自動接著做。
     func suspend() {
+        active = false
         analysisCancel?.isOn = true
         analysisCancel = nil
         if exporting != nil {
@@ -222,6 +229,7 @@ final class EditorModel: ObservableObject {
             }
             exporting = nil
             UIApplication.shared.isIdleTimerDisabled = false
+            restartExportIfNeeded()
         }
     }
 

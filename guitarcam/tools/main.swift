@@ -29,11 +29,20 @@ func saveJPEG(_ image: CIImage, _ url: URL) {
                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.88])
 }
 
+func waitReady(_ input: AVAssetWriterInput, _ writer: AVAssetWriter) throws {
+    var tries = 0
+    while !input.isReadyForMoreMediaData {
+        guard writer.status == .writing, tries < 20_000 else { throw writer.error ?? StageError.writing("等太久") }
+        tries += 1
+        usleep(1000)
+    }
+}
+
 func writeVideo(to url: URL, size: (Int, Int), frames: Int, stereo: Bool, draw: (Int, CVPixelBuffer) -> Void) throws {
     try? FileManager.default.removeItem(at: url)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-        AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.0, AVVideoHeightKey: size.1,
+        AVVideoCodecKey: StageCodec.video, AVVideoWidthKey: size.0, AVVideoHeightKey: size.1,
         AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                                     AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
@@ -55,7 +64,7 @@ func writeVideo(to url: URL, size: (Int, Int), frames: Int, stereo: Bool, draw: 
         let jitter = Int64([0, 1, -1, 0, 1][i % 5]) * (i == 0 ? 0 : 1)
         let b = makeBuffer(size.0, size.1)
         draw(i, b)
-        while !video.isReadyForMoreMediaData { usleep(1000) }
+        try waitReady(video, writer)
         guard adaptor.append(b, withPresentationTime: CMTime(value: Int64(i) * 20 + jitter, timescale: 600)) else { throw writer.error! }
         let n = 1600
         var data = [Int16](repeating: 0, count: n * channels)
@@ -70,7 +79,7 @@ func writeVideo(to url: URL, size: (Int, Int), frames: Int, stereo: Bool, draw: 
         CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format.formatDescription,
                                                              sampleCount: n, presentationTimeStamp: CMTime(value: Int64(i * n), timescale: 48_000),
                                                              packetDescriptions: nil, sampleBufferOut: &sample)
-        while !audio.isReadyForMoreMediaData { usleep(1000) }
+        try waitReady(audio, writer)
         guard audio.append(sample!) else { throw writer.error! }
     }
     video.markAsFinished(); audio.markAsFinished()
@@ -113,7 +122,7 @@ var failures = 0
 
 func runSync(_ out: URL) async throws {
     let raw = out.appendingPathComponent("raw.mov"), final = out.appendingPathComponent("final.mp4")
-    let w = 640, h = 360, frames = 300, bar = 40
+    let w = 640, h = 360, frames = 270, bar = 40
     func x(_ i: Int) -> Int { 20 + (i * 12) % 560 }
     try writeVideo(to: raw, size: (w, h), frames: frames, stereo: true) { i, b in
         let r = CGRect(x: 0, y: 0, width: w, height: h)
@@ -148,7 +157,7 @@ func runSync(_ out: URL) async throws {
     let result = AVURLAsset(url: final)
     let audio = try await result.loadTracks(withMediaType: .audio)
     let length = try await audio[0].load(.timeRange).duration.seconds, video = try await result.load(.duration).seconds
-    check(abs(length - 10) < 0.06 && abs(video - 10) < 0.06, String(format: "聲音 %.3f 秒、影片 %.3f 秒", length, video))
+    check(abs(length - 9) < 0.06 && abs(video - 9) < 0.06, String(format: "聲音 %.3f 秒、影片 %.3f 秒", length, video))
     let channels = try await audio[0].load(.formatDescriptions)[0].audioStreamBasicDescription!.mChannelsPerFrame
     check(channels == 2, "立體聲保留")
 }
@@ -181,6 +190,16 @@ func runPhotos(_ out: URL, _ backs: String, _ photos: [String]) throws {
             saveJPEG(image, out.appendingPathComponent("\(stem)-\(i + 2)\(item.0).jpg"))
         }
     }
+    // 邊緣放大看：原尺寸裁一塊
+    var zooms: [URL] = []
+    for (name, x, y) in [("photo2-2night_bokeh", 0.62, 0.62), ("photo2-3window_light", 0.24, 0.62), ("photo0-2window_light", 0.42, 0.62), ("photo1-2velvet_green", 0.62, 0.55)] {
+        guard let image = CIImage(contentsOf: out.appendingPathComponent(name + ".jpg")) else { continue }
+        let r = CGRect(x: image.extent.width * x, y: image.extent.height * y, width: 420, height: 420).intersection(image.extent).integral
+        let url = out.appendingPathComponent("zoom-\(name).jpg")
+        saveJPEG(image.cropped(to: r).transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY)), url)
+        zooms.append(url)
+    }
+    saveSheet(zooms, columns: 4, cell: CGSize(width: 420, height: 420), to: out.appendingPathComponent("zoom.jpg"))
     let files = try FileManager.default.contentsOfDirectory(at: out, includingPropertiesForKeys: nil)
         .filter { $0.lastPathComponent.hasPrefix("photo") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     saveSheet(files, columns: 5, cell: CGSize(width: 330, height: 330), to: out.appendingPathComponent("sheet.jpg"))
@@ -206,7 +225,7 @@ func runVideo(_ out: URL, _ backs: String, _ path: String) async throws {
     let raw = out.appendingPathComponent("raw.mov"), final = out.appendingPathComponent("final.mp4")
     let size = CGSize(width: 1080, height: 1920), rect = CGRect(origin: .zero, size: size)
     let photo = loadPhoto(path, maxSide: 2100).aspectFilled(CGRect(x: 0, y: 0, width: 1160, height: 2062))
-    let frames = 45
+    let frames = 24
     try writeVideo(to: raw, size: (1080, 1920), frames: frames, stereo: true) { i, b in
         let t = Double(i) / 30
         let moved = photo.transformed(by: CGAffineTransform(translationX: -40 + 18 * sin(t * 4), y: -60 + 10 * sin(t * 6)))
@@ -221,7 +240,7 @@ func runVideo(_ out: URL, _ backs: String, _ path: String) async throws {
     try await StageExporter.export(assembly, backdrop: PreparedBackdrop(look: look, image: backdropImage(backs, "window_light"), size: size), to: final)
     print(String(format: "合成每格 %.0f ms", Date().timeIntervalSince(t) * 1000 / Double(frames)))
     let n = try await readFrames(final) { i, b in
-        if i == 5 || i == 30 { saveJPEG(CIImage(cvPixelBuffer: b), out.appendingPathComponent("video-\(i).jpg")) }
+        if i == 2 || i == 20 { saveJPEG(CIImage(cvPixelBuffer: b), out.appendingPathComponent("video-\(i).jpg")) }
     }
     check(n == frames, "真照片影片輸出格數 \(n)/\(frames)")
 }
@@ -229,6 +248,14 @@ func runVideo(_ out: URL, _ backs: String, _ path: String) async throws {
 let args = Array(CommandLine.arguments.dropFirst())
 let out = URL(fileURLWithPath: args[1])
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+if args[0] != "photos" {
+    let probe = out.appendingPathComponent("probe.mov")
+    do { try writeVideo(to: probe, size: (640, 360), frames: 12, stereo: false) { _, _ in } } catch {
+        print("沒有 HEVC 編碼器（\(error.localizedDescription)），改用 H.264")
+        StageCodec.video = .h264
+    }
+    try? FileManager.default.removeItem(at: probe)
+}
 switch args[0] {
 case "photos": try runPhotos(out, args[2], Array(args[3...]))
 case "video": try await runVideo(out, args[2], args[3])

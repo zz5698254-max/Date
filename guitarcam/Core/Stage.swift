@@ -87,12 +87,13 @@ enum StageRenderer {
             (plate, glow) = room(frame: frame, matte: matte, look: backdrop.look, unit: unit)
         }
 
-        let inner = Kernels.premultiply(rect, frame, matte).blur(5 * unit, in: rect)
+        let core = Kernels.core(rect, matte.blur(2.2 * unit, in: rect))
+        let inner = Kernels.premultiply(rect, frame, core).blur(5 * unit, in: rect)
         let soft = matte.fastBlur(16 * unit, in: rect)
         let shadow = matte
             .transformed(by: CGAffineTransform(translationX: 14 * unit, y: -18 * unit))
             .fastBlur(42 * unit, in: rect, shrink: 8)
-        return Kernels.stage(rect, frame, matte, inner, soft, shadow, plate, glow, backdrop.light,
+        return Kernels.stage(rect, frame, matte, core, inner, soft, shadow, plate, glow, backdrop.light,
                              backdrop.look.blend, seed)
     }
 

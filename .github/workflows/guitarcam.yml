@@ -33,10 +33,10 @@ jobs:
           for i in 68ec2ebb0e40a52d 86fa28d162ee13dc fe8cdb360c57fde1 c431603fbfc7540d; do
             curl -sSf -o t/in/$i.jpg https://open-images-dataset.s3.amazonaws.com/validation/$i.jpg &
           done; wait
-          # 三組互不相干，一起跑；各自最多 4 分鐘，卡住就印出卡在哪裡
+          # 三組互不相干，一起跑；各自最多 2 分半，卡住就印出卡在哪裡
           run() { name=$1; shift
             ./check "$@" > t/$name.log 2>&1 & pid=$!
-            for _ in $(seq 240); do kill -0 $pid 2>/dev/null || { wait $pid; return $?; }; sleep 1; done
+            for _ in $(seq 150); do kill -0 $pid 2>/dev/null || { wait $pid; return $?; }; sleep 1; done
             echo "逾時" >> t/$name.log; sample $pid 1 2>/dev/null | grep -A60 "Call graph" | cut -c1-150 | head -60 >> t/$name.log
             kill -9 $pid; return 1; }
           run sync sync t/sync & a=$!
@@ -48,9 +48,9 @@ jobs:
       - name: 縮圖
         if: always()
         run: |
-          for f in t/photos/sheet.jpg t/video/video-30.jpg; do
+          for f in t/photos/sheet.jpg t/photos/zoom.jpg t/video/video-20.jpg; do
             [ -f $f ] || continue
-            [ $f = t/photos/sheet.jpg ] || sips -Z 900 -s formatOptions 70 $f > /dev/null
+            case $f in *video*) sips -Z 900 -s formatOptions 70 $f > /dev/null;; esac
             echo "IMG-BEGIN $(basename $f)"; base64 -b 4000 -i $f; echo "IMG-END"
           done
 
@@ -98,7 +98,7 @@ jobs:
           take="$(xcrun simctl get_app_container $dev $app data)/Documents/Takes/20261225-201500"
           mkdir -p "$take"; cp t/demo/raw.mov t/demo/matte* "$take/"
           sips -Z 480 t/in/a.jpg --out "$take/thumb.jpg" > /dev/null
-          echo '{"id":"20261225-201500","date":788357700,"seconds":1.5,"look":{"backdrop":{"builtin":{"_0":"wood_slats"}},"blur":0.3,"blend":0.6}}' > "$take/take.json"
+          echo '{"id":"20261225-201500","date":788357700,"seconds":0.8,"look":{"backdrop":{"builtin":{"_0":"wood_slats"}},"blur":0.3,"blend":0.6}}' > "$take/take.json"
           for s in camera microphone photos-add; do xcrun simctl privacy $dev grant $s $app || true; done
           xcrun simctl launch $dev $app; sleep 6; xcrun simctl io $dev screenshot t/1-camera.png
           xcrun simctl terminate $dev $app
