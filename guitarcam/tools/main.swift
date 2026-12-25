@@ -7,6 +7,7 @@ import CoreImage
 import Foundation
 import ImageIO
 
+setvbuf(stdout, nil, _IOLBF, 0)
 let context = StageRenderer.context
 let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 

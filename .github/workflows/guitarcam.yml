@@ -33,11 +33,17 @@ jobs:
           for i in 68ec2ebb0e40a52d 86fa28d162ee13dc fe8cdb360c57fde1 c431603fbfc7540d; do
             curl -sSf -o t/in/$i.jpg https://open-images-dataset.s3.amazonaws.com/validation/$i.jpg &
           done; wait
-          ./check sync t/sync > t/sync.log 2>&1 & a=$!
-          ./check photos t/photos App/Backgrounds t/in/68*.jpg t/in/86*.jpg t/in/fe*.jpg t/in/c4*.jpg > t/photos.log 2>&1 & b=$!
-          ./check video t/video App/Backgrounds t/in/68ec2ebb0e40a52d.jpg > t/video.log 2>&1 & c=$!
+          # 三組互不相干，一起跑；各自最多 4 分鐘，卡住就印出卡在哪裡
+          run() { name=$1; shift
+            ./check "$@" > t/$name.log 2>&1 & pid=$!
+            for _ in $(seq 240); do kill -0 $pid 2>/dev/null || { wait $pid; return $?; }; sleep 1; done
+            echo "逾時" >> t/$name.log; sample $pid 1 2>/dev/null | grep -A60 "Call graph" | cut -c1-150 | head -60 >> t/$name.log
+            kill -9 $pid; return 1; }
+          run sync sync t/sync & a=$!
+          run photos photos t/photos App/Backgrounds t/in/68*.jpg t/in/86*.jpg t/in/fe*.jpg t/in/c4*.jpg & b=$!
+          run video video t/video App/Backgrounds t/in/68ec2ebb0e40a52d.jpg & c=$!
           bad=0; for p in $a $b $c; do wait $p || bad=1; done
-          tail -n 30 t/*.log
+          tail -n 80 t/*.log
           exit $bad
       - name: 縮圖
         if: always()
@@ -46,4 +52,61 @@ jobs:
             [ -f $f ] || continue
             [ $f = t/photos/sheet.jpg ] || sips -Z 900 -s formatOptions 70 $f > /dev/null
             echo "IMG-BEGIN $(basename $f)"; base64 -b 4000 -i $f; echo "IMG-END"
+          done
+
+  app:
+    name: 編譯 iPhone 安裝檔
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: guitarcam
+    steps:
+      - uses: actions/checkout@v4
+      - name: 編譯（實機＋模擬器）
+        run: |
+          xcodebuild -version
+          common="-project GuitarCam.xcodeproj -scheme GuitarCam -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO"
+          xcodebuild $common -destination 'generic/platform=iOS' -derivedDataPath build/device build > device.log 2>&1 & a=$!
+          xcodebuild $common -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim build > sim.log 2>&1 & b=$!
+          bad=0; for p in $a $b; do wait $p || bad=1; done
+          grep -hE "(error|warning): |BUILD (SUCCEEDED|FAILED)" device.log sim.log | sort -u | head -60
+          exit $bad
+      - name: 打包 IPA（未簽名，安裝時由 Sideloadly 用你的 Apple ID 簽）
+        run: |
+          mkdir -p ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/GuitarCam.app ipa/Payload/
+          (cd ipa && zip -qry GuitarCam.ipa Payload)
+          ls -lh ipa/GuitarCam.ipa
+          plutil -p ipa/Payload/GuitarCam.app/Info.plist | grep -E "Usage|DisplayName|MinimumOS|FileSharing|Orientation"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GuitarCam-ipa
+          path: guitarcam/ipa/GuitarCam.ipa
+          retention-days: 90
+      - name: 模擬器截圖
+        timeout-minutes: 12
+        run: |
+          mkdir -p t/in
+          curl -sSf -o t/in/a.jpg https://open-images-dataset.s3.amazonaws.com/validation/68ec2ebb0e40a52d.jpg
+          (swiftc -O -swift-version 5 Core/*.swift tools/main.swift -o check && ./check video t/demo App/Backgrounds t/in/a.jpg) > t/demo.log 2>&1 & demo=$!
+          dev=$(xcrun simctl list devices available | grep -E "iPhone .*(Plus|Pro Max)" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl bootstatus $dev -b > /dev/null
+          xcrun simctl install $dev build/sim/Build/Products/Release-iphonesimulator/GuitarCam.app
+          wait $demo; tail -5 t/demo.log
+          app=com.xianying.guitarcam
+          take="$(xcrun simctl get_app_container $dev $app data)/Documents/Takes/20261225-201500"
+          mkdir -p "$take"; cp t/demo/raw.mov t/demo/matte* "$take/"
+          sips -Z 480 t/in/a.jpg --out "$take/thumb.jpg" > /dev/null
+          echo '{"id":"20261225-201500","date":788357700,"seconds":1.5,"look":{"backdrop":{"builtin":{"_0":"wood_slats"}},"blur":0.3,"blend":0.6}}' > "$take/take.json"
+          for s in camera microphone photos-add; do xcrun simctl privacy $dev grant $s $app || true; done
+          xcrun simctl launch $dev $app; sleep 6; xcrun simctl io $dev screenshot t/1-camera.png
+          xcrun simctl terminate $dev $app
+          xcrun simctl launch $dev $app -openTake 20261225-201500; sleep 9; xcrun simctl io $dev screenshot t/2-editor.png
+          xcrun simctl terminate $dev $app
+          xcrun simctl launch $dev $app -openTake library; sleep 5; xcrun simctl io $dev screenshot t/3-library.png
+          xcrun simctl spawn $dev launchctl list | grep xianying || echo "App 已經不在執行（可能當掉了）"
+          for f in t/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 70 $f --out ${f%.png}.jpg > /dev/null
+            echo "IMG-BEGIN $(basename ${f%.png}).jpg"; base64 -b 4000 -i ${f%.png}.jpg; echo "IMG-END"
           done

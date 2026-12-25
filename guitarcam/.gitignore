@@ -1,0 +1,8 @@
+build/
+ipa/
+t/
+check
+*.log
+.DS_Store
+xcuserdata/
+__pycache__/
