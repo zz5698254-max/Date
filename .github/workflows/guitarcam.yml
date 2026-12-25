@@ -33,16 +33,18 @@ jobs:
           for i in 68ec2ebb0e40a52d 86fa28d162ee13dc fe8cdb360c57fde1 c431603fbfc7540d; do
             curl -sSf -o t/in/$i.jpg https://open-images-dataset.s3.amazonaws.com/validation/$i.jpg &
           done; wait
-          # 三組互不相干，一起跑；各自最多 2 分半，卡住就印出卡在哪裡
+          # 其他三組互不相干，一起跑；各自最多 2 分半，卡住就印出卡在哪裡
           run() { name=$1; shift
             ./check "$@" > t/$name.log 2>&1 & pid=$!
             for _ in $(seq 150); do kill -0 $pid 2>/dev/null || { wait $pid; return $?; }; sleep 1; done
             echo "逾時" >> t/$name.log; sample $pid 1 2>/dev/null | grep -A60 "Call graph" | cut -c1-150 | head -60 >> t/$name.log
             kill -9 $pid; return 1; }
+          # 掉格測試要獨佔機器，不然會被去背運算干擾
+          bad=0; run record record t/record || bad=1
           run sync sync t/sync & a=$!
           run photos photos t/photos App/Backgrounds t/in/68*.jpg t/in/86*.jpg t/in/fe*.jpg t/in/c4*.jpg & b=$!
           run video video t/video App/Backgrounds t/in/68ec2ebb0e40a52d.jpg & c=$!
-          bad=0; for p in $a $b $c; do wait $p || bad=1; done
+          for p in $a $b $c; do wait $p || bad=1; done
           tail -n 80 t/*.log
           exit $bad
       - name: 縮圖

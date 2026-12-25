@@ -1,6 +1,7 @@
 // 在 Mac 上驗證 App 核心用的小工具，不會包進 App。
 //   check photos <輸出> <背景資料夾> 照片...   真照片去背＋合成
 //   check video  <輸出> <背景資料夾> 照片      用照片做一段會動的影片，跑完整流程
+//   check record <輸出>                        以真實速度錄 14 秒，確認不掉格
 //   check sync   <輸出>                        確認遮罩和畫面逐格對齊、聲音長度正確
 import AVFoundation
 import CoreImage
@@ -27,6 +28,56 @@ func loadPhoto(_ path: String, maxSide: CGFloat = 1440) -> CIImage {
 func saveJPEG(_ image: CIImage, _ url: URL) {
     try! context.writeJPEGRepresentation(of: image, to: url, colorSpace: sRGB,
                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.88])
+}
+
+/// 第 i 段 1/30 秒的測試音，左右聲道音高不同。
+func tone(_ i: Int, channels: Int, offset: CMTime = .zero) -> CMSampleBuffer {
+    let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: AVAudioChannelCount(channels), interleaved: true)!
+    let n = 1600
+    var data = [Int16](repeating: 0, count: n * channels)
+    for k in 0..<n { for c in 0..<channels {
+        data[k * channels + c] = Int16(9000 * sin(Double(i * n + k) / 48_000 * 2 * .pi * (c == 0 ? 220 : 330)))
+    } }
+    var block: CMBlockBuffer?
+    CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count * 2, blockAllocator: nil,
+                                       customBlockSource: nil, offsetToData: 0, dataLength: data.count * 2, flags: 0, blockBufferOut: &block)
+    CMBlockBufferReplaceDataBytes(with: data, blockBuffer: block!, offsetIntoDestination: 0, dataLength: data.count * 2)
+    var sample: CMSampleBuffer?
+    CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format.formatDescription,
+                                                         sampleCount: n, presentationTimeStamp: offset + CMTime(value: Int64(i * n), timescale: 48_000),
+                                                         packetDescriptions: nil, sampleBufferOut: &sample)
+    return sample!
+}
+
+/// 用 App 真正的錄影寫檔程式，以真實速度餵 14 秒（跨過 10 秒落地點），一格都不能掉。
+func runRecord(_ out: URL) async throws {
+    let url = out.appendingPathComponent("record.mov"), w = 1280, h = 720, frames = 420
+    try? FileManager.default.removeItem(at: url)
+    let offset = CMTime(value: 123_456_789, timescale: 1000)
+    let recorder = try Recorder(id: "t", url: url, size: CGSize(width: w, height: h), audio: CMSampleBufferGetFormatDescription(tone(0, channels: 2)))
+    let buffers = (0..<8).map { i -> CVPixelBuffer in
+        let b = makeBuffer(w, h), r = CGRect(x: 0, y: 0, width: w, height: h)
+        context.render(CIImage(color: CIColor(red: Double(i) / 8, green: 0.4, blue: 0.2)).cropped(to: r), to: b, bounds: r, colorSpace: sRGB)
+        return b
+    }
+    let begin = Date()
+    for i in 0..<frames {
+        var format: CMFormatDescription?, sample: CMSampleBuffer?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffers[i % 8], formatDescriptionOut: &format)
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30), presentationTimeStamp: offset + CMTime(value: Int64(i), timescale: 30), decodeTimeStamp: .invalid)
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffers[i % 8], formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample)
+        recorder.video(sample!)
+        recorder.audio(tone(i, channels: 2, offset: offset))
+        let ahead = Double(i + 1) / 30 - Date().timeIntervalSince(begin)
+        if ahead > 0 { try await Task.sleep(for: .seconds(ahead)) }
+    }
+    let seconds = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Double, Error>) in recorder.finish { c.resume(with: $0) } }
+    check(recorder.droppedVideo == 0 && recorder.droppedAudio == 0, "錄影沒有掉格（畫面掉 \(recorder.droppedVideo)、聲音掉 \(recorder.droppedAudio)）")
+    let n = try await readFrames(url) { _, _ in }
+    let audio = try await AVURLAsset(url: url).loadTracks(withMediaType: .audio)[0]
+    let length = try await audio.load(.timeRange).duration.seconds
+    check(n == frames, "錄影檔格數 \(n)/\(frames)")
+    check(abs(seconds - 14) < 0.05 && abs(length - 14) < 0.05, String(format: "錄影 %.3f 秒、聲音 %.3f 秒", seconds, length))
 }
 
 func waitReady(_ input: AVAssetWriterInput, _ writer: AVAssetWriter) throws {
@@ -58,7 +109,19 @@ func writeVideo(to url: URL, size: (Int, Int), frames: Int, stereo: Bool, draw: 
     writer.add(video); writer.add(audio)
     guard writer.startWriting() else { throw writer.error! }
     writer.startSession(atSourceTime: .zero)
-    let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: AVAudioChannelCount(channels), interleaved: true)!
+    // 聲音和畫面各走各的，互相等待才不會卡死
+    let audioDone = DispatchSemaphore(value: 0)
+    var part = 0
+    audio.requestMediaDataWhenReady(on: DispatchQueue(label: "test.audio")) {
+        while audio.isReadyForMoreMediaData {
+            guard part < frames, audio.append(tone(part, channels: channels)) else {
+                audio.markAsFinished()
+                audioDone.signal()
+                return
+            }
+            part += 1
+        }
+    }
     for i in 0..<frames {
         // 模擬真實相機：時間戳有一點點抖動
         let jitter = Int64([0, 1, -1, 0, 1][i % 5]) * (i == 0 ? 0 : 1)
@@ -66,23 +129,9 @@ func writeVideo(to url: URL, size: (Int, Int), frames: Int, stereo: Bool, draw: 
         draw(i, b)
         try waitReady(video, writer)
         guard adaptor.append(b, withPresentationTime: CMTime(value: Int64(i) * 20 + jitter, timescale: 600)) else { throw writer.error! }
-        let n = 1600
-        var data = [Int16](repeating: 0, count: n * channels)
-        for k in 0..<n { for c in 0..<channels {
-            data[k * channels + c] = Int16(9000 * sin(Double(i * n + k) / 48_000 * 2 * .pi * (c == 0 ? 220 : 330)))
-        } }
-        var block: CMBlockBuffer?
-        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count * 2, blockAllocator: nil,
-                                           customBlockSource: nil, offsetToData: 0, dataLength: data.count * 2, flags: 0, blockBufferOut: &block)
-        CMBlockBufferReplaceDataBytes(with: data, blockBuffer: block!, offsetIntoDestination: 0, dataLength: data.count * 2)
-        var sample: CMSampleBuffer?
-        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format.formatDescription,
-                                                             sampleCount: n, presentationTimeStamp: CMTime(value: Int64(i * n), timescale: 48_000),
-                                                             packetDescriptions: nil, sampleBufferOut: &sample)
-        try waitReady(audio, writer)
-        guard audio.append(sample!) else { throw writer.error! }
     }
-    video.markAsFinished(); audio.markAsFinished()
+    video.markAsFinished()
+    audioDone.wait()
     let wait = DispatchSemaphore(value: 0)
     writer.finishWriting { wait.signal() }
     wait.wait()
@@ -258,6 +307,7 @@ if args[0] != "photos" {
 }
 switch args[0] {
 case "photos": try runPhotos(out, args[2], Array(args[3...]))
+case "record": try await runRecord(out)
 case "video": try await runVideo(out, args[2], args[3])
 default: try await runSync(out)
 }
