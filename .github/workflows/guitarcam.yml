@@ -1,0 +1,27 @@
+name: 彈唱錄影 App
+
+on:
+  push:
+    paths:
+      - "guitarcam/**"
+      - ".github/workflows/guitarcam.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers
+          ls /Applications | grep -i xcode
+          xcodebuild -version
+          xcrun simctl list devices available | grep -i "plus" | head
+          echo hello > probe.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe.txt
