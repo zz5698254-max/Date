@@ -306,8 +306,14 @@ final class CameraController: NSObject, ObservableObject {
     func stopRecording() {
         guard phase == .recording else { return }
         phase = .saving
+        // 切出 App 時跟系統多要一點時間，讓檔案好好收尾
+        let grace = UIApplication.shared.beginBackgroundTask()
+        func release() { DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(grace) } }
         queue.async {
-            guard let recorder = self.recorder else { return self.reset(message: nil) }
+            guard let recorder = self.recorder else {
+                release()
+                return self.reset(message: nil)
+            }
             self.recorder = nil
             self.lockCamera(false)
             recorder.finish { result in
@@ -318,6 +324,7 @@ final class CameraController: NSObject, ObservableObject {
                 case .failure(let error):
                     self.reset(message: "這次沒有錄成功：\(error.localizedDescription)")
                 }
+                release()
             }
         }
     }

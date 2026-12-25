@@ -36,6 +36,19 @@ final class TakeStore: ObservableObject {
             return try? JSONDecoder().decode(Take.self, from: data)
         }
         .sorted { $0.date > $1.date }
+        let known = Set(takes.map(\.id))
+        let lost = folders.filter { !known.contains($0.lastPathComponent) }
+        if !lost.isEmpty { Task { await recover(lost) } }
+    }
+
+    /// 錄到一半 App 被關掉：影片還在，只是沒登記。補回清單。
+    private func recover(_ folders: [URL]) async {
+        for folder in folders {
+            let video = folder.appendingPathComponent("raw.mov")
+            guard let seconds = try? await AVURLAsset(url: video).load(.duration).seconds, seconds > 1 else { continue }
+            let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
+            _ = add(id: folder.lastPathComponent, seconds: seconds, look: StageLook(), date: created ?? Date())
+        }
     }
 
     /// 錄影前先準備好資料夾，錄完再呼叫 add。
@@ -49,9 +62,10 @@ final class TakeStore: ObservableObject {
         return (stamp, folder.appendingPathComponent("raw.mov"))
     }
 
-    func add(id: String, seconds: Double, look: StageLook) -> Take {
-        let take = Take(id: id, date: Date(), seconds: seconds, look: look)
+    func add(id: String, seconds: Double, look: StageLook, date: Date = Date()) -> Take {
+        let take = Take(id: id, date: date, seconds: seconds, look: look)
         takes.insert(take, at: 0)
+        takes.sort { $0.date > $1.date }
         save(take)
         Task.detached(priority: .utility) {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: take.video))
