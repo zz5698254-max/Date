@@ -10,18 +10,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: guitarcam-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  probe:
-    runs-on: macos-15
-    timeout-minutes: 10
+  core:
+    name: 驗證去背與合成
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: guitarcam
     steps:
-      - run: |
-          sw_vers
-          ls /Applications | grep -i xcode
-          xcodebuild -version
-          xcrun simctl list devices available | grep -i "plus" | head
-          echo hello > probe.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: probe
-          path: probe.txt
+      - uses: actions/checkout@v4
+      - name: 編譯
+        run: swiftc -O -swift-version 5 Core/*.swift tools/main.swift -o check
+      - name: 測試
+        run: |
+          mkdir -p t/in
+          # Open Images 驗證集裡抱著吉他的照片（CC BY），只在測試時下載
+          for i in 68ec2ebb0e40a52d 86fa28d162ee13dc fe8cdb360c57fde1 c431603fbfc7540d; do
+            curl -sSf -o t/in/$i.jpg https://open-images-dataset.s3.amazonaws.com/validation/$i.jpg &
+          done; wait
+          ./check sync t/sync > t/sync.log 2>&1 & a=$!
+          ./check photos t/photos App/Backgrounds t/in/68*.jpg t/in/86*.jpg t/in/fe*.jpg t/in/c4*.jpg > t/photos.log 2>&1 & b=$!
+          ./check video t/video App/Backgrounds t/in/68ec2ebb0e40a52d.jpg > t/video.log 2>&1 & c=$!
+          bad=0; for p in $a $b $c; do wait $p || bad=1; done
+          tail -n 30 t/*.log
+          exit $bad
+      - name: 縮圖
+        if: always()
+        run: |
+          for f in t/photos/sheet.jpg t/video/video-30.jpg; do
+            [ -f $f ] || continue
+            [ $f = t/photos/sheet.jpg ] || sips -Z 900 -s formatOptions 70 $f > /dev/null
+            echo "IMG-BEGIN $(basename $f)"; base64 -b 4000 -i $f; echo "IMG-END"
+          done
